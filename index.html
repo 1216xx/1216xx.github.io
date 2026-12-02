@@ -2,17 +2,27 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#141224" />
+    <!-- No page zoom: the game scales itself to the screen. viewport-fit=cover lets it reach under the notch. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0918" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no, email=no, address=no" />
+    <!-- Home-screen app (iOS / Android): opens full screen without the browser bars -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="星回兔" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- Fonts load without blocking the first paint; where Google Fonts can't be reached the phone's own
+         Chinese fonts are used instead. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <style>html,body{background:#0b0918;height:100%;margin:0}</style>
     <title>星回兔 · 与你的小宇宙</title>
-    <script type="module" crossorigin src="./assets/index-CUA0YsQj.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BRWHyGJP.css">
+    <script type="module" crossorigin src="./assets/index-DQtmhlxm.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-ABVCBBTh.css">
   </head>
   <body>
     <div id="app"></div>

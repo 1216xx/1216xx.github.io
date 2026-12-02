@@ -1,0 +1,18 @@
+{
+  "name": "星回兔 · 与你的小宇宙",
+  "short_name": "星回兔",
+  "description": "和窗边的星回兔一起收集落下的星星。非商业同人作品。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0b0918",
+  "theme_color": "#0b0918",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
