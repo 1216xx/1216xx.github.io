@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land of Fire · Journey</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<style>
+/* VOICE: a festive night journey told by the firepit; big, warm, ceremonial.
+   IDEA: a Yi lacquer tray turned into a railway map: a torch travels a golden track through Liangshan.
+   PICTURE: hand-drawn route map; each stop opens a full-screen animated "slide" stage (1920x1080).
+   COLOUR and TYPE: lacquer black, Yi red, flame gold; Cinzel gold titles, Oswald numbers, Public Sans.
+   LAYOUT: map fills the screen; slides scale to fit; text kept to titles, numbers and single words. */
+:root{color-scheme:dark;--k:#120807;--k2:#1e0d0a;--r:#a8201a;--r2:#d23b2c;--g:#e3a72f;--g2:#f7d57a;--ink:#f4ead8;--soft:#cdbfa8}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:var(--k);color:var(--ink);font:16px/1.5 'Public Sans',Arial,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid var(--g2);outline-offset:3px}
+.yi{font-family:'Noto Sans Yi',sans-serif}
+.gold{background-image:linear-gradient(105deg,rgba(255,255,255,0) 42%,rgba(255,252,235,.95) 50%,rgba(255,255,255,0) 58%),linear-gradient(180deg,#fff8d6 0%,#ffe27a 20%,#ffc531 42%,#e89a12 55%,#ffd76a 68%,#c97d10 86%,#ffe9a0 100%);background-size:260% 100%,100% 100%;background-position:160% 0,0 0;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #6a2a04) drop-shadow(0 4px 3px rgba(20,6,3,.85)) drop-shadow(0 0 22px rgba(255,170,50,.4))}
+.slide.play .gold{animation:sheen 2.2s ease-out .6s both}
+@keyframes sheen{from{background-position:160% 0,0 0}to{background-position:-60% 0,0 0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= 3D STAGE + MAP HUD ================= -->
+<style>
+#gl{position:fixed;inset:0;z-index:0}
+#gl canvas{display:block;width:100%!important;height:100%!important}
+#fader{position:fixed;inset:0;z-index:30;background:#0b0504;opacity:0;pointer-events:none;transition:opacity .5s}
+#fader.on{opacity:1}
+#loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 55%,#3a1410,#0b0504 70%);transition:opacity .8s}
+#loading.done{opacity:0;pointer-events:none}
+#loading .lt{font:600 15px 'Oswald',sans-serif;letter-spacing:6px;color:var(--g);text-align:center}
+#loading .ember{width:54px;height:74px;margin:0 auto 22px;background:radial-gradient(ellipse at 50% 80%,#fbe39a 10%,#e3a72f 35%,#a8201a 60%,transparent 70%);border-radius:50% 50% 45% 45%/60% 60% 40% 40%;animation:flk .9s ease-in-out infinite alternate}
+@keyframes flk{from{transform:scaleY(.92) rotate(-2deg)}to{transform:scaleY(1.06) rotate(2deg)}}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity .5s}
+#hud.off{opacity:0}
+#hud .pe{pointer-events:auto}
+#hud .zig{position:absolute;left:0;right:0;top:0;height:12px;background:linear-gradient(135deg,#a8201a 33%,transparent 33%) 0 0/18px 12px,linear-gradient(225deg,#e3a72f 33%,transparent 33%) 9px 0/18px 12px,#120807}
+#hud .hb{position:absolute;width:44px;height:44px;border:2px solid rgba(247,213,122,.6)}
+.hb.a{left:18px;top:26px;border-right:0;border-bottom:0}.hb.b{right:18px;top:26px;border-left:0;border-bottom:0}.hb.c{left:18px;bottom:18px;border-right:0;border-top:0}.hb.d{right:18px;bottom:18px;border-left:0;border-top:0}
+#hud .vg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(8,3,2,.7) 100%)}
+.mhead{position:absolute;left:clamp(30px,3.4vw,64px);top:clamp(34px,4.4vh,56px);text-shadow:0 2px 18px rgba(0,0,0,.7)}
+.eyebrow{font:500 14px 'Oswald',sans-serif;letter-spacing:5px;color:var(--g);text-transform:uppercase}
+.eyebrow::before{content:'';display:inline-block;width:28px;height:2px;background:var(--g);vertical-align:middle;margin-right:10px}
+.mhead h1{font:900 clamp(36px,4.6vw,66px)/1.02 'Cinzel',serif;margin:8px 0 12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:600 12px 'Oswald',sans-serif;letter-spacing:2.5px;text-transform:uppercase;padding:6px 14px;border-radius:999px;border:1px solid rgba(247,213,122,.5);background:rgba(18,8,7,.55);color:var(--g2);backdrop-filter:blur(6px)}
+.mtools{position:absolute;right:clamp(30px,3vw,56px);top:clamp(34px,4.4vh,52px);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.ibtn{min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid rgba(247,213,122,.55);background:rgba(18,8,7,.72);font:600 14px 'Public Sans',sans-serif;letter-spacing:.3px;backdrop-filter:blur(8px)}
+.ibtn:hover{background:rgba(168,32,26,.7)}
+.ibtn.hot{background:linear-gradient(180deg,#c3291f,#8e1912);border-color:var(--g2);box-shadow:0 6px 24px rgba(168,32,26,.45)}
+.ibtn[aria-pressed=true]{background:rgba(227,167,47,.25)}
+/* stop labels */
+#labels{position:absolute;inset:0}
+.sl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;background:linear-gradient(180deg,rgba(40,14,10,.92),rgba(14,6,5,.92));border:1px solid rgba(247,213,122,.6);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 18px rgba(247,213,122,.08);transform:translate(-50%,-100%);white-space:nowrap;cursor:pointer;transition:background .25s,border-color .25s,box-shadow .25s}
+.sl::after{content:'';position:absolute;left:50%;bottom:calc(-9px - var(--lead,0px));width:2px;height:calc(9px + var(--lead,0px));margin-left:-1px;background:linear-gradient(var(--g2),rgba(247,213,122,.4))}
+.sl b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#e04a3a,#8e1912);border:1.5px solid var(--g2);font:700 16px 'Oswald',sans-serif;color:var(--g2)}
+.sl span{display:flex;flex-direction:column;line-height:1.15}
+.sl em{font:normal 600 15px 'Oswald',sans-serif;letter-spacing:1px;color:var(--ink)}
+.sl small{font:500 10.5px 'Oswald',sans-serif;letter-spacing:3px;color:var(--g)}
+.sl:hover,.sl.on{border-color:var(--g2);box-shadow:0 0 0 3px rgba(247,213,122,.18),0 10px 30px rgba(0,0,0,.5)}
+.sl.on b{background:radial-gradient(circle at 35% 30%,#fff1b8,#e3a72f);color:#3a1208}
+.sl.done b{background:radial-gradient(circle at 35% 30%,#7a2a20,#3a0e0a)}
+.sl.hide{opacity:0;pointer-events:none}
+/* bottom bar */
+.mbar{position:absolute;left:50%;bottom:clamp(26px,3.4vh,42px);transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:10px 12px 10px 26px;border-radius:999px;background:linear-gradient(180deg,rgba(30,10,8,.85),rgba(12,5,4,.9));border:1px solid rgba(247,213,122,.45);backdrop-filter:blur(10px);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.prog{display:flex;align-items:center;gap:0}
+.prog i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(247,213,122,.7);background:#1e0d0a;flex:none}
+.prog i.done{background:#7a1a12}
+.prog i.on{background:var(--g2);box-shadow:0 0 14px 3px rgba(255,200,100,.7)}
+.prog s{width:34px;height:2px;background:rgba(247,213,122,.35)}
+.mbar .cap{font:500 13px 'Oswald',sans-serif;letter-spacing:3px;color:var(--soft);min-width:150px}
+.legend{position:absolute;left:clamp(30px,3.4vw,64px);bottom:clamp(26px,3.4vh,42px);display:flex;flex-direction:column;gap:6px;padding:14px 18px;border-radius:14px;background:rgba(14,6,5,.72);border:1px solid rgba(247,213,122,.3);backdrop-filter:blur(8px)}
+.legend div{font:500 14.5px 'Oswald',sans-serif;letter-spacing:2px;color:#f0dcb0}
+.legend b{color:var(--g2);font-weight:600;margin-right:8px}
+@media (max-width:900px){.legend{display:none}.mbar .cap{display:none}.prog s{width:16px}}
+</style>
+<div id="gl"></div>
+<div id="hud" class="off">
+  <div class="vg"></div><div class="zig"></div>
+  <div id="labels"></div>
+  <div class="mhead">
+    <div class="eyebrow">The Route · 3 Days · 7 Stops</div>
+    <h1 class="gold">Follow the Fire</h1>
+    <div class="chips"><span class="chip">Experience</span><span class="chip">Heritage</span><span class="chip">Community</span></div>
+  </div>
+  <div class="mtools pe">
+    <button class="ibtn" id="toCover">Cover</button>
+    <button class="ibtn" id="overBtn">Overview</button>
+    <button class="ibtn" id="notesBtn">Notes (N)</button>
+    <button class="ibtn" id="hdBtn" aria-pressed="true">HD</button>
+    <button class="ibtn" id="fsBtn">Full screen</button>
+  </div>
+  <div class="legend pe">
+    <div><b>DAY 1</b>Xichang · Qionghai</div>
+    <div><b>DAY 2</b>Zhaojue · Sky Ladder</div>
+    <div><b>DAY 3</b>Butuo · Torch Night</div>
+  </div>
+  <div class="mbar pe">
+    <div class="prog" id="prog"></div>
+    <div class="cap" id="cap">START · XICHANG</div>
+    <button class="ibtn hot" id="goBtn">Next stop →</button>
+  </div>
+</div>
+<div id="fader"></div>
+<div id="loading" class="done"><div><div class="ember"></div><div class="lt" id="loadMsg">BUILDING LIANGSHAN…</div></div></div>
+
+<!-- ================= SLIDES ================= -->
+<style>
+#deck{position:fixed;inset:0;z-index:10;background:#0b0504;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .5s}
+#deck.open{opacity:1;pointer-events:auto}
+#frame{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center}
+.slide{position:absolute;inset:0;overflow:hidden;display:none;background:radial-gradient(ellipse at 50% -15%,rgba(255,180,90,.32),transparent 50%),radial-gradient(ellipse at 50% 115%,rgba(190,40,28,.55),transparent 55%),linear-gradient(#200b09,#0d0605)}
+.slide.cur{display:block}
+.slide .stars i{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffe6a8;box-shadow:0 0 10px 2px rgba(255,200,110,.7);animation:tw 3s ease-in-out infinite alternate}
+.slide .bk{position:absolute;width:60px;height:60px;border:2px solid rgba(247,213,122,.55)}
+.bk.a{left:36px;top:36px;border-right:0;border-bottom:0}.bk.b{right:36px;top:36px;border-left:0;border-bottom:0}
+.bk.c{left:36px;bottom:36px;border-right:0;border-top:0}.bk.d{right:36px;bottom:36px;border-left:0;border-top:0}
+.slide .wm{position:absolute;right:120px;top:70px;font:900 220px/1 'Cinzel',serif;color:transparent;-webkit-text-stroke:2px rgba(247,213,122,.16);letter-spacing:6px;white-space:nowrap;pointer-events:none}
+.slide .horizon{position:absolute;left:-200px;right:-200px;bottom:-760px;height:900px;border-radius:50%;border-top:3px solid rgba(247,213,122,.55);box-shadow:0 -20px 80px rgba(255,140,60,.35),inset 0 30px 80px rgba(255,140,60,.18)}
+.slide .band{position:absolute;left:0;right:0;height:22px}
+.slide .side{position:absolute;left:58px;top:330px;width:40px;display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--g);font-size:30px}
+.slide .side::before,.slide .side::after{content:'';width:8px;height:8px;background:var(--g)}
+.slide .rail{position:absolute;left:150px;right:150px;top:46px;display:flex;justify-content:space-between;font:500 22px 'Oswald',sans-serif;letter-spacing:2px;color:rgba(244,234,216,.55)}
+.slide .rail::before{content:'';position:absolute;left:0;right:0;top:44px;height:2px;background:linear-gradient(90deg,transparent,rgba(247,213,122,.5),transparent)}
+.slide .rail span{position:relative;padding-bottom:22px}
+.slide .rail span::after{content:'';position:absolute;left:50%;top:38px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid rgba(247,213,122,.6);background:#200b09}
+.slide .rail span.on{color:var(--g2)}
+.slide .rail span.on::after{background:var(--g2);box-shadow:0 0 16px 4px rgba(255,200,100,.7);width:18px;height:18px;margin-left:-9px;top:35px}
+.slide .pg{position:absolute;left:120px;bottom:34px;font:600 30px 'Oswald',sans-serif;color:var(--g2);letter-spacing:2px}
+.slide .pg small{font-size:22px;color:rgba(244,234,216,.5)}
+.slide .tag{position:absolute;right:130px;bottom:58px;font:700 44px 'Cinzel',serif;letter-spacing:1px}
+.slide .tag::before{content:'';display:inline-block;width:90px;height:2px;background:linear-gradient(90deg,transparent,var(--g));vertical-align:middle;margin-right:24px}
+.slide .eb{position:absolute;left:150px;top:150px;font:500 26px 'Oswald',sans-serif;letter-spacing:8px;color:var(--g);text-transform:uppercase}
+.slide .eb::before{content:'';display:inline-block;width:46px;height:3px;background:var(--g);vertical-align:middle;margin-right:16px}
+.slide .ttl{position:absolute;left:150px;top:196px;font:900 104px/1.02 'Cinzel',serif;white-space:nowrap}
+.num{font:700 200px/0.9 'Oswald',sans-serif}
+.lbl{font:600 34px/1.2 'Oswald',sans-serif;letter-spacing:3px;text-transform:uppercase;color:var(--ink)}
+.glass{background:linear-gradient(180deg,rgba(130,30,20,.42),rgba(30,10,8,.6));border:1.5px solid rgba(247,213,122,.42);box-shadow:inset 0 0 40px rgba(247,213,122,.08),0 24px 70px rgba(0,0,0,.45);border-radius:22px}
+.pill{display:inline-block;font:600 28px 'Oswald',sans-serif;letter-spacing:4px;padding:10px 28px;border-radius:999px;background:var(--r);border:2px solid var(--g2);color:var(--g2)}
+.close{position:fixed;z-index:12;right:18px;top:16px}
+.navs{position:fixed;z-index:12;right:18px;bottom:16px;display:flex;gap:8px}
+/* entrance animations, replayed each time a slide opens */
+.slide.play .in{animation:rise .8s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(var(--d,0) * 1ms)}
+.slide.play .gold.in{animation:rise .8s cubic-bezier(.2,.75,.2,1) both,sheen 2.2s ease-out both;animation-delay:calc(var(--d,0) * 1ms),calc(var(--d,0) * 1ms + 700ms)}
+.slide.play .gold.pop{animation:pop .7s cubic-bezier(.3,1.5,.5,1) both,sheen 2.2s ease-out both;animation-delay:calc(var(--d,0) * 1ms),calc(var(--d,0) * 1ms + 600ms)}
+.slide.play .pop{animation:pop .7s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--d,0) * 1ms)}
+.slide.play .fade{animation:fade 1.2s ease-out both;animation-delay:calc(var(--d,0) * 1ms)}
+.slide.play .draw{stroke-dasharray:var(--len,3000);stroke-dashoffset:var(--len,3000);animation:draw var(--dur,2.4s) ease-in-out forwards;animation-delay:calc(var(--d,0) * 1ms)}
+@keyframes rise{from{opacity:0;transform:translateY(50px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.flick{transform-box:fill-box;transform-origin:50% 100%;animation:flick .5s ease-in-out infinite alternate}
+.flick.b{animation-duration:.7s;animation-delay:-.2s}.flick.c{animation-duration:.42s;animation-delay:-.1s}
+@keyframes flick{from{transform:scaleY(.92) skewX(-3deg)}to{transform:scaleY(1.07) skewX(3deg)}}
+.spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd98a;box-shadow:0 0 12px 3px rgba(255,170,70,.8);animation:spark 3s linear infinite}
+@keyframes spark{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--x,20px),-520px);opacity:0}}
+
+/* cover */
+.cvtop{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 72% 52%,rgba(255,150,60,.10),rgba(0,0,0,0) 70%);pointer-events:none}
+.cvl{position:absolute;left:150px;top:140px}
+.cveb{display:flex;align-items:center;gap:16px;font:500 22px 'Oswald',sans-serif;letter-spacing:7px;color:var(--g2);text-transform:uppercase}
+.cveb i{width:56px;height:2px;background:linear-gradient(90deg,rgba(247,213,122,0),#f7d57a)}.cveb b{color:var(--r2)}
+.cvt{font:900 150px/.96 'Cinzel',serif;white-space:nowrap;letter-spacing:2px}
+.cvl .orn{margin:20px 0 14px}
+.cvs{font:600 36px 'Oswald',sans-serif;letter-spacing:7px;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 3px rgba(0,0,0,.8)}
+.pass{position:absolute;left:150px;bottom:118px;width:980px;height:150px;display:flex;align-items:stretch;border-radius:14px;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(64,16,11,.92),rgba(20,7,5,.94)) padding-box,linear-gradient(135deg,#fff0b8,#e3a72f 40%,#8a5a14 70%,#f7d57a) border-box;border:1.5px solid transparent;
+  box-shadow:0 26px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,240,184,.15);
+  -webkit-mask:radial-gradient(circle 13px at 214px 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 214px 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.ps1{width:214px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding-left:30px;border-right:2px dashed rgba(247,213,122,.4);font:600 19px 'Oswald',sans-serif;letter-spacing:4px;color:var(--g);text-transform:uppercase;background:repeating-linear-gradient(135deg,rgba(168,32,26,.18) 0 8px,rgba(0,0,0,0) 8px 16px)}
+.psm{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0 34px}
+.psr{display:flex;align-items:center;gap:22px;font:700 38px 'Oswald',sans-serif;letter-spacing:2px;color:#fff3d6}
+.psr em{flex:1;height:2px;background:linear-gradient(90deg,#e3a72f,#f7d57a);position:relative}
+.psr em::after{content:'';position:absolute;right:-2px;top:-6px;border:7px solid transparent;border-left:12px solid #f7d57a;border-right:0}
+.psd{display:flex;gap:40px;font:600 20px 'Oswald',sans-serif;letter-spacing:3px;color:var(--g2);text-transform:uppercase}
+.psd small,.ps4 small{display:block;font:500 13px 'Oswald',sans-serif;letter-spacing:3px;color:rgba(205,191,168,.75);text-transform:uppercase}
+.ps4{position:relative;width:236px;border-left:2px dashed rgba(247,213,122,.4);display:flex;flex-direction:column;justify-content:center;padding-left:30px}
+.ps4 b{font:700 40px 'Oswald',sans-serif;letter-spacing:2px;color:var(--g2)}
+.pstamp{position:absolute;left:1046px;bottom:250px;transform:rotate(-14deg);border:4px solid var(--r2);color:var(--r2);font:normal 700 26px 'Oswald',sans-serif;letter-spacing:5px;padding:2px 14px;border-radius:8px;background:rgba(18,8,7,.75)}
+.cvhint{position:absolute;left:150px;bottom:58px;font:500 20px 'Oswald',sans-serif;letter-spacing:6px;color:rgba(244,234,216,.6);text-transform:uppercase}
+.cvhint b{display:inline-block;color:var(--g2);animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(8px)}}
+</style>
+
+<style>
+#deck{z-index:10;background:#0b0504}
+#deck.tr{background:transparent}
+.slide.tr{background:transparent}
+.slide .vig{position:absolute;inset:0;transition:opacity .8s;background:linear-gradient(90deg,rgba(8,3,3,.74) 0%,rgba(8,3,3,.42) 25%,rgba(8,3,3,0) 40%),linear-gradient(0deg,rgba(8,3,3,.4),rgba(8,3,3,0) 14%)}
+.slide.mini .vig:not(.cv):not(.fin){opacity:.35}
+.slide.day .vig:not(.cv):not(.fin){background:linear-gradient(90deg,rgba(8,3,3,.84) 0%,rgba(8,3,3,.6) 26%,rgba(8,3,3,0) 42%),linear-gradient(0deg,rgba(8,3,3,.45),rgba(8,3,3,0) 14%)}
+.slide .railbg{position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,rgba(8,3,3,.7),rgba(8,3,3,.3) 60%,rgba(8,3,3,0));pointer-events:none}
+.slide .rail span{color:rgba(247,222,170,.75)}
+.cap{position:absolute;left:120px;top:150px;width:660px;transition:opacity .45s .4s,transform .45s .4s;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.55)}
+.cap .tile,.cap .pc,.cap .gold,.gold{text-shadow:none!important}
+.slide.mini .cap{opacity:0;transform:translateX(-40px);pointer-events:none;transition:opacity .35s,transform .35s}
+.capmini{position:absolute;left:120px;bottom:150px;display:flex;align-items:center;gap:18px;padding:12px 16px 12px 30px;border-radius:999px;background:rgba(14,6,5,.72);border:1.5px solid rgba(247,213,122,.55);font:700 38px 'Cinzel',serif;color:var(--g2);opacity:0;transform:translateY(24px);pointer-events:none;transition:opacity .25s,transform .25s}
+.capmini span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:italic 700 28px Georgia,serif;background:var(--r);color:var(--g2);border:1.5px solid var(--g2)}
+.slide.mini .capmini{opacity:1;transform:none;pointer-events:auto;transition:opacity .45s .5s,transform .45s .5s}
+.mm{position:absolute;right:120px;top:120px;opacity:.85}.mm svg{border-radius:14px;backdrop-filter:blur(4px)}
+.mmp{transform-box:fill-box;transform-origin:center;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.9)}}
+.slide.mini .mm{opacity:.85}
+.slide .vig.cv{background:linear-gradient(90deg,rgba(8,3,3,.88) 0%,rgba(8,3,3,.45) 45%,rgba(8,3,3,0) 66%),linear-gradient(0deg,rgba(8,3,3,.6),rgba(8,3,3,0) 25%)}
+.slide .vig.fin{background:linear-gradient(180deg,rgba(8,3,3,.9) 0%,rgba(8,3,3,.6) 26%,rgba(8,3,3,0) 42%),linear-gradient(0deg,rgba(8,3,3,.6),rgba(8,3,3,0) 12%)}
+.plqOLD{position:absolute;left:110px;top:150px;width:720px;padding:46px 60px 46px;background:linear-gradient(160deg,rgba(42,13,10,.9),rgba(12,5,4,.84));border:1.5px solid rgba(247,213,122,.55);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 70px rgba(247,213,122,.06);backdrop-filter:blur(8px)}
+.lead{font:500 25px/1.5 'Public Sans',sans-serif;color:#f6ecd8;max-width:640px;margin:0 0 26px}
+.lead b{color:#ffd877;font-weight:600}
+.hl{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.hl div{display:flex;align-items:center;gap:14px;font:500 24px 'Public Sans',sans-serif;color:#f6ecd8}
+.hl i{width:11px;height:11px;flex:none;transform:rotate(45deg);background:linear-gradient(135deg,#fff0b8,#e3a72f);box-shadow:0 0 10px rgba(255,190,80,.6)}
+.stn{font-size:132px!important}.two .stn{font-size:112px!important}.st.sm .stn{font-size:96px!important}
+.tip{position:relative;margin-top:20px;width:fit-content;display:flex;align-items:center;gap:16px;max-width:760px;padding:12px 24px 12px 14px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(40,12,9,.9),rgba(16,6,5,.92)) padding-box,linear-gradient(135deg,#fff0b8,#e3a72f 45%,#8a5a14) border-box;border:1.5px solid transparent;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.tip svg{flex:none}.tip div{font:500 22px/1.4 'Public Sans',sans-serif;color:#f6ecd8}
+.tip b{display:block;font:600 15px 'Oswald',sans-serif;letter-spacing:4px;text-transform:uppercase;color:var(--g2);margin-bottom:2px}
+/* plan your trip */
+.plan{position:absolute;left:120px;top:120px;width:860px}
+.plan .pt{margin:10px 0 2px}
+.psub{font:500 24px 'Oswald',sans-serif;letter-spacing:5px;color:var(--soft);text-transform:uppercase;margin:6px 0 26px}
+.prow{display:flex;gap:26px;align-items:stretch}
+.price{flex:none;width:280px;padding:22px 26px;border-radius:18px;text-align:left;
+  background:linear-gradient(180deg,rgba(120,22,16,.92),rgba(46,9,7,.94)) padding-box,linear-gradient(135deg,#fff0b8,#e3a72f 45%,#8a5a14) border-box;border:1.5px solid transparent}
+.price small{display:block;font:600 16px 'Oswald',sans-serif;letter-spacing:4px;color:var(--g2);text-transform:uppercase}
+.price .gold{font:700 78px/1 'Oswald',sans-serif;margin:8px 0 6px;width:max-content;padding-right:4px}
+.price p{margin:0;font:500 19px/1.45 'Public Sans',sans-serif;color:#f6ecd8}
+.incl{flex:1;padding:18px 26px;border-radius:18px;background:rgba(18,7,6,.78);border:1.5px solid rgba(247,213,122,.4)}
+.incl h4,.facts h4{margin:0 0 10px;font:600 16px 'Oswald',sans-serif;letter-spacing:4px;color:var(--g2);text-transform:uppercase}
+.incl div{display:flex;gap:12px;align-items:center;font:500 22px/1.75 'Public Sans',sans-serif;color:#f6ecd8}
+.incl i{color:#ffd877;font-style:normal;font-weight:700}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.fact{padding:14px 20px;border-radius:14px;background:rgba(18,7,6,.78);border:1.5px solid rgba(247,213,122,.3)}
+.fact small{display:block;font:600 15px 'Oswald',sans-serif;letter-spacing:4px;color:var(--g2);text-transform:uppercase}
+.fact b{display:block;font:600 26px 'Oswald',sans-serif;letter-spacing:1px;color:#fff3d6;margin-top:2px}
+.fact span{font:500 18px 'Public Sans',sans-serif;color:rgba(246,236,216,.8)}
+.pnote{margin-top:16px;font:500 17px 'Public Sans',sans-serif;color:rgba(246,236,216,.6)}
+.cm{font-family:'Public Sans',sans-serif;font-weight:800;font-size:.8em;margin:0 .03em}
+.plz{position:absolute;left:0;top:-1px}
+.peb{font:600 24px 'Oswald',sans-serif;letter-spacing:8px;color:#f2c25a;text-transform:uppercase;margin-top:8px}
+.pt{font:900 80px/1.08 'Cinzel',serif;margin:14px 0 4px;white-space:nowrap;width:max-content;padding:0 .08em .06em 0}
+.orn{display:block;margin:8px 0 26px}
+.st{margin-bottom:22px}.stn{font:700 150px/.92 'Oswald',sans-serif}.stn small{font-size:64px}
+.stl{font:600 30px 'Oswald',sans-serif;letter-spacing:4px;text-transform:uppercase;color:#f5d27a;margin-top:12px}
+.two{display:flex;gap:60px}.two .stn{font-size:124px}.two .stl{white-space:nowrap;font-size:26px}
+.st.sm .stn{font-size:104px}.st.sm .stl{font-size:26px}
+.pchips{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.pc{font:600 24px 'Oswald',sans-serif;letter-spacing:4px;text-transform:uppercase;padding:10px 26px;border-radius:999px;background:linear-gradient(180deg,#c3291f,#7e140e) padding-box,linear-gradient(180deg,#fff0b8,#e3a72f 50%,#9a6418) border-box;border:2px solid transparent;color:#ffe6a0;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.pc.alt{background:linear-gradient(180deg,rgba(30,10,8,.85),rgba(14,6,5,.85)) padding-box,linear-gradient(180deg,#fff0b8,#e3a72f 50%,#9a6418) border-box}
+.dots{display:flex;gap:36px;margin-top:6px}.dots div{display:flex;align-items:center;gap:12px;font:600 28px 'Oswald',sans-serif;letter-spacing:3px;text-transform:uppercase;color:#f5d27a}
+.dots i{width:46px;height:46px;border-radius:50%;border:3px solid var(--g);box-shadow:0 0 20px rgba(255,160,70,.35)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+.tile{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:14px;background:linear-gradient(180deg,rgba(56,16,11,.88),rgba(22,8,6,.9)) padding-box,linear-gradient(180deg,rgba(255,240,184,.8),rgba(227,167,47,.5),rgba(154,100,24,.6)) border-box;border:1.5px solid transparent}
+.tile span{font:600 28px 'Oswald',sans-serif;letter-spacing:2px;text-transform:uppercase;color:#ffe08c}
+.seal{position:absolute;right:130px;top:128px;width:250px;height:250px;filter:drop-shadow(0 12px 30px rgba(0,0,0,.5))}
+.seal .spin{transform-origin:125px 125px;animation:spin 40s linear infinite}
+.sealc{position:absolute;inset:0;display:grid;place-items:center;font-size:60px;color:var(--g2);text-shadow:0 0 22px rgba(255,170,70,.55)}
+.ticket{position:absolute;left:150px;bottom:130px;width:880px;height:150px;display:flex;align-items:center;gap:24px;padding-left:44px;transform:rotate(-1.5deg);background:linear-gradient(180deg,rgba(130,30,20,.6),rgba(30,10,8,.8));border:1.5px solid rgba(247,213,122,.55);border-radius:18px;white-space:nowrap;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.tk1{font:600 22px/1.3 'Oswald',sans-serif;letter-spacing:4px;color:var(--g)}.tk2{font:700 40px 'Oswald',sans-serif;color:#fff1cf;letter-spacing:1px}.tk2 span{color:var(--g)}
+.tkm{display:flex;flex-direction:column;gap:6px;margin-right:auto}.tk3{font:600 20px 'Oswald',sans-serif;letter-spacing:5px;color:#f5d27a}
+.tk4{align-self:stretch;width:130px;border-left:3px dashed rgba(247,213,122,.5);display:grid;place-content:center;text-align:center;font:600 22px/1.1 'Oswald',sans-serif;color:var(--soft)}.tk4 b{font-size:44px;color:var(--g2)}
+.slide .pg{z-index:2}
+.slide .tag{bottom:104px!important}
+.slide .tagglow{position:absolute;right:60px;bottom:60px;width:900px;height:150px;pointer-events:none;background:radial-gradient(ellipse 50% 50% at 58% 50%,rgba(8,3,3,.7),rgba(8,3,3,.4) 55%,rgba(8,3,3,0) 100%)}
+.slide .rail{right:330px!important}
+.slide.tr .wm{-webkit-text-stroke:2px rgba(247,213,122,.22)}
+.slide.tr .ttl,.slide.tr .num{filter:drop-shadow(0 3px 0 #3d0d07) drop-shadow(0 6px 30px rgba(0,0,0,.8))}
+.row{display:flex;align-items:center;gap:22px;padding:18px 30px 18px 18px;margin-bottom:16px;width:560px}
+.row svg{flex:none}
+</style>
+<section id="deck" aria-live="polite">
+  <div id="frame"></div>
+  <button class="ibtn close" id="closeBtn" aria-label="Back to the map">Map ✕</button>
+  <div class="navs"><button class="ibtn" id="prevBtn">←</button><button class="ibtn hot" id="nextBtn">Next →</button></div>
+</section>
+<!-- ================= NOTES ================= -->
+<style>
+#notes{position:fixed;z-index:20;left:50%;bottom:0;width:min(900px,96vw);transform:translate(-50%,105%);transition:transform .35s;background:rgba(18,8,7,.96);border:1px solid rgba(247,213,122,.4);border-bottom:0;border-radius:16px 16px 0 0;padding:16px 22px 20px;max-height:42vh;overflow:auto}
+#notes.open{transform:translate(-50%,0)}
+#notes h3{font:600 14px 'Oswald',sans-serif;letter-spacing:3px;color:var(--g);margin-bottom:6px}
+#notes p{color:var(--soft);font-size:17px;line-height:1.6}
+</style>
+<aside id="notes" aria-label="Speaker notes"><h3 id="nTitle">SPEAKER NOTES</h3><p id="nText"></p></aside>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+/* ---------- Yi lacquer motifs (shared SVG snippets) ---------- */
+function zigBand(w, h, y = 0) {
+  let s = `<rect y="${y}" width="${w}" height="${h}" fill="#120807"/>`;
+  const tw = h * 1.5;
+  for (let i = 0, x = 0; x < w; i++, x += tw) s += `<polygon points="${x},${y + h} ${x + tw / 2},${y + h * .2} ${x + tw},${y + h}" fill="${i % 2 ? '#e3a72f' : '#a8201a'}"/>`;
+  return s;
+}
+// "ram's horn" spiral and "sun" motifs common on Yi lacquer and embroidery
+const horn = (x, y, s, c) => `<path d="M${x} ${y} c${-20*s} ${-2*s} ${-30*s} ${-18*s} ${-20*s} ${-30*s} c${10*s} ${-10*s} ${26*s} ${-4*s} ${22*s} ${8*s} c${-3*s} ${8*s} ${-14*s} ${8*s} ${-14*s} ${0}" fill="none" stroke="${c}" stroke-width="${3*s}" stroke-linecap="round"/><path d="M${x} ${y} c${20*s} ${-2*s} ${30*s} ${-18*s} ${20*s} ${-30*s} c${-10*s} ${-10*s} ${-26*s} ${-4*s} ${-22*s} ${8*s} c${3*s} ${8*s} ${14*s} ${8*s} ${14*s} ${0}" fill="none" stroke="${c}" stroke-width="${3*s}" stroke-linecap="round"/>`;
+function sun(cx, cy, r, c1 = '#e3a72f', c2 = '#a8201a') {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c1}" stroke-width="${r*.08}"/><circle cx="${cx}" cy="${cy}" r="${r*.55}" fill="${c2}"/><circle cx="${cx}" cy="${cy}" r="${r*.25}" fill="${c1}"/>`;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, a1 = a - .1, a2 = a + .1;
+    s += `<polygon points="${cx+Math.cos(a1)*r*.62},${cy+Math.sin(a1)*r*.62} ${cx+Math.cos(a)*r*.9},${cy+Math.sin(a)*r*.9} ${cx+Math.cos(a2)*r*.62},${cy+Math.sin(a2)*r*.62}" fill="${c1}"/>`; }
+  return s;
+}
+function flame(cx, by, h, w, cls = '') {
+  const p = (hh, ww) => `M${cx} ${by-hh} C${cx+ww*.3} ${by-hh*.7} ${cx+ww*.62} ${by-hh*.55} ${cx+ww*.5} ${by-hh*.25} C${cx+ww*.42} ${by-hh*.05} ${cx+ww*.2} ${by} ${cx} ${by} C${cx-ww*.2} ${by} ${cx-ww*.45} ${by-hh*.06} ${cx-ww*.5} ${by-hh*.3} C${cx-ww*.56} ${by-hh*.52} ${cx-ww*.3} ${by-hh*.62} ${cx-ww*.14} ${by-hh*.8} C${cx-ww*.06} ${by-hh*.68} ${cx-ww*.02} ${by-hh*.66} ${cx} ${by-hh} Z`;
+  return `<path class="flick ${cls}" d="${p(h, w)}" fill="#c8302a"/><path class="flick b" d="${p(h*.74, w*.72)}" fill="#e3a72f"/><path class="flick c" d="${p(h*.46, w*.44)}" fill="#fbe39a"/>`;
+}
+
+/* ---------- content ---------- */
+const STOPS = [
+  { key:'nuosu', short:'Nuosu', name:'Xichang', day:'DAY 1', x:330, y:450 },
+  { key:'lake', short:'Qionghai', name:'Qionghai Lake', day:'DAY 1', x:205, y:690 },
+  { key:'cliff', short:'Sky Ladder', name:'Cliff Village', day:'DAY 2', x:700, y:215 },
+  { key:'craft', short:'Heritage', name:'Lacquer & Script', day:'DAY 2', x:905, y:420 },
+  { key:'home', short:'Homestay', name:'Yi Homestay', day:'DAY 2 · NIGHT', x:1105, y:255 },
+  { key:'torch', short:'Torch', name:'Butuo Torch Festival', day:'DAY 3', x:1290, y:545 },
+  { key:'coop', short:'Co-op', name:'Village Cooperative', day:'DAY 3', x:1035, y:725 }
+];
+const NOTES = [
+  'Good morning, everyone. Today we invite you to board the “Land of Fire Express” to Liangshan, in southern Sichuan, home of the Nuosu Yi people. The characters above our title are Yi script: “Niepsha” means Liangshan and “Nuosu” is the name the Yi here use for themselves. Fire is the heart of Yi culture, so it is the heart of our trip.',
+  'Who are the Yi? Liangshan has China’s largest Yi community, about 2.2 million people in the 2010 census. They call themselves Nuosu, and they have their own language, script and traditional calendar. Look at the three colours: black, red and yellow. You will see them everywhere in Yi lacquerware, clothing and in this presentation.',
+  'Day one begins in Xichang at Qionghai Lake, the second-largest freshwater lake in Sichuan, about 30 square kilometres of water and wetland. Visitors cycle along the lake, and in winter thousands of black-headed gulls arrive from Siberia. It is a gentle start before we head into the mountains.',
+  'Day two takes us to Zhaojue County and the famous Cliff Village, Atulie’er. Villagers once climbed rattan ladders up an 800-metre cliff to get home. In 2016 a steel ladder with 2,556 steps replaced them. Climbing this “sky ladder” with a local Yi guide is a challenge and a lesson in how life here has changed.',
+  'In the afternoon, visitors learn living heritage with their own hands. Yi lacquerware is national intangible cultural heritage: craftspeople paint red and yellow patterns by hand on a black base, and one piece can take 47 steps. Next door, visitors learn Standard Yi script, which has 819 basic syllables, and write their own names.',
+  'At night, everyone stays with a Yi host family. The firepit is the heart of a Yi home. We sum the evening up in four words: taste tuotuo meat and buckwheat bread, wear Yi costume and silver jewellery, dance the Dati circle dance, and listen to folk songs and the mouth harp by the fire.',
+  'Day three is the highlight: the Torch Festival in Butuo, often called its hometown. It falls around the 24th day of the sixth lunar month, usually late July or August. Legend says the hero Atilabia drove away locusts with pine torches. In 2025, Xichang lit 88 bonfires along one avenue. On our Torch Night, visitors light a torch with their host family and join the dance.',
+  'Our last stop is the village cooperative, because tourism must be good for local people. Local Yi guides and hosts lead every activity, part of every ticket goes to the village, visitors respect rituals, and groups stay small. Cliff Village shows this can work: about 100,000 visitors came in 2019, bringing the village nearly one million yuan.',
+  'How do you join us? Take the bullet train from Chengdu to Xichang, about three hours. Our suggested price is 2,680 yuan per person for three days and two nights, including both nights, a local Yi guide, the lacquer and script class, Torch Night and all meals. Ten percent of every ticket goes to the village fund. Groups are capped at twelve, and the best time is late July to August, so please book at least thirty days ahead.',
+  'So that is our journey: three days, seven stops, one fire. Come to Liangshan and light the fire with us. Thank you for listening. We are happy to answer your questions.'
+];
+const MAP_NOTE = 'Here is our route: three days and seven stops across Liangshan, from Xichang to Zhaojue and Butuo. Our project stands on three pillars: experience, heritage and community. Let’s follow the fire.';
+
+/* ---------- slide chrome ---------- */
+function stars(n, seed) {
+  let s = '';
+  for (let i = 0; i < n; i++) { const x = (i * 197 + seed * 53) % 1920, y = (i * 113 + seed * 71) % 640; s += `<i style="left:${x}px;top:${y}px;animation-delay:${-(i % 7) * .45}s;opacity:.${3 + i % 6}"></i>`; }
+  return `<div class="stars">${s}</div>`;
+}
+function chrome(i, wm, tag) {
+  const rail = i >= 1 && i <= 7 ? `<div class="rail">${STOPS.map((s, k) => `<span class="${k === i - 1 ? 'on' : ''}">${s.short}</span>`).join('')}</div>` : '';
+  return `${stars(26, i)}<svg style="position:absolute;left:0;top:0" width="1920" height="18">${zigBand(1920, 18)}</svg><div class="horizon"></div>
+  <div class="wm">${wm}</div><div class="bk a"></div><div class="bk c"></div>
+  <div class="side yi">${['ꆃ', 'ꎭ', 'ꆈ', 'ꌠ'].map(c => `<span>${c}</span>`).join('')}</div>${rail}
+  ${i >= 1 && i <= 7 ? `<div class="pg">0${i} <small>— 07</small></div>` : ''}${tag ? `<div class="tagglow"></div><div class="tag gold in" style="--d:900">${tag}</div>` : ''}`;
+}
+const eb = (t, d = 0) => `<div class="eb in" style="--d:${d}">${t}</div>`;
+const ttl = (t, d = 120, extra = '') => `<div class="ttl gold in" style="--d:${d};${extra}">${t}</div>`;
+function sparks(n, cx, cy, spread) {
+  let s = '';
+  for (let i = 0; i < n; i++) s += `<span class="spark" style="left:${cx + ((i * 47) % spread) - spread / 2}px;top:${cy}px;--x:${(i % 5 - 2) * 30}px;animation-delay:${-(i * .37) % 3}s;animation-duration:${2.4 + (i % 4) * .5}s"></span>`;
+  return s;
+}
+
+
+const icons = {
+  Taste:`<path d="M30 70 L130 70 C130 110 105 130 80 130 C55 130 30 110 30 70Z" fill="#120807" stroke="#e3a72f" stroke-width="4"/><rect x="30" y="66" width="100" height="10" fill="#a8201a"/><rect x="50" y="50" width="18" height="18" fill="#e3a72f"/><rect x="72" y="44" width="18" height="24" fill="#d23b2c"/><rect x="94" y="52" width="16" height="16" fill="#e3a72f"/>${[56,80,104].map(x=>`<path d="M${x} 36 q-8 -10 0 -20 q8 -10 0 -20" fill="none" stroke="#f7d57a" stroke-width="3"/>`).join('')}`,
+  Wear:`<polygon points="62,20 98,20 140,120 20,120" fill="#120807" stroke="#e3a72f" stroke-width="4"/><rect x="60" y="14" width="40" height="12" fill="#a8201a"/>${Array.from({length:13},(_,k)=>`<rect x="${22+k*9}" y="120" width="4" height="22" fill="#e3a72f"/>`).join('')}<rect x="42" y="72" width="76" height="8" fill="#a8201a"/><rect x="48" y="86" width="64" height="4" fill="#e3a72f"/>`,
+  Dance:`<circle cx="80" cy="80" r="52" fill="none" stroke="#e3a72f" stroke-width="4" stroke-dasharray="6 6"/>${Array.from({length:8},(_,k)=>{const a=k/8*Math.PI*2;return `<circle cx="${80+Math.cos(a)*52}" cy="${80+Math.sin(a)*52}" r="11" fill="${k%2?'#a8201a':'#f7d57a'}"/>`}).join('')}${flame(80,100,46,30)}`,
+  Listen:`${flame(54,130,96,64)}${[24,42,60].map((r,k)=>`<path d="M96 ${80-r*.8} Q${96+r} 80 96 ${80+r*.8}" fill="none" stroke="${k%2?'#a8201a':'#f7d57a'}" stroke-width="6" stroke-linecap="round"/>`).join('')}`
+};
+
+const coopIcons = [
+  ['Local guides', `<circle cx="80" cy="50" r="24" fill="#f7d57a"/><path d="M36 136 C36 92 124 92 124 136Z" fill="#a8201a"/><rect x="52" y="22" width="56" height="14" rx="4" fill="#120807"/>`],
+  ['Fair share', `<circle cx="80" cy="80" r="56" fill="none" stroke="#e3a72f" stroke-width="6"/><path d="M80 80 L80 24 A56 56 0 0 1 128 108 Z" fill="#a8201a"/><circle cx="80" cy="80" r="14" fill="#f7d57a"/>`],
+  ['Respect', `<g transform="translate(80 92) scale(1.6)">${horn(0,10,1.2,'#f7d57a')}</g><circle cx="80" cy="120" r="10" fill="#a8201a"/>`],
+  ['Small groups', `${[40,80,120].map((x,k)=>`<circle cx="${x}" cy="${62-(k===1?10:0)}" r="16" fill="${k===1?'#f7d57a':'#e3a72f'}"/><path d="M${x-22} 130 C${x-22} 92 ${x+22} 92 ${x+22} 130Z" fill="${k===1?'#d23b2c':'#a8201a'}"/>`).join('')}`]
+];
+
+/* ---------- stop page design: lacquer plaque + Yi seal ---------- */
+const PLACES = ['XICHANG', 'QIONGHAI · XICHANG', 'ATULIE’ER · ZHAOJUE', 'ZHAOJUE', 'ZHAOJUE', 'BUTUO', 'BUTUO'];
+const SEALS = ['ꆈꌠ', 'ꀒꎂꏃ', 'ꆃꎭ', 'ꁱꂷ', 'ꆃꎭ', 'ꆃꎭ', 'ꆃꎭ'];
+const orn = () => `<svg class="orn" width="600" height="40" viewBox="0 0 600 40"><line x1="0" y1="20" x2="250" y2="20" stroke="#e3a72f" stroke-width="2"/><line x1="350" y1="20" x2="600" y2="20" stroke="#e3a72f" stroke-width="2"/><rect x="236" y="15" width="10" height="10" fill="#a8201a" transform="rotate(45 241 20)"/><rect x="354" y="15" width="10" height="10" fill="#a8201a" transform="rotate(45 359 20)"/><g transform="translate(300 30)">${horn(0, 0, .9, '#f7d57a')}</g></svg>`;
+const MAPXY = [[-64, 2], [-36, 19], [-13, -37], [8, -14], [34, -27], [52, 22], [22, 40]];
+function miniMap(i) {
+  const P = MAPXY.map(([x, z]) => [20 + (x + 100) / 200 * 280, 44 + (z + 62) / 124 * 150]);
+  const seg = (a, b) => { const [x0, y0] = P[a], [x1, y1] = P[b], mx = (x0 + x1) / 2; return `M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`; };
+  let dim = '', lit = '';
+  for (let k = 0; k < 6; k++) (k < i - 1 ? (lit += seg(k, k + 1) + ' ') : (dim += seg(k, k + 1) + ' '));
+  const dots = P.map(([x, y], k) => k === i - 1 ? `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#f7d57a" stroke-width="2" class="mmp"/><circle cx="${x}" cy="${y}" r="8" fill="#f7d57a"/>`
+    : `<circle cx="${x}" cy="${y}" r="5.5" fill="${k < i - 1 ? 'rgba(247,213,122,.7)' : 'rgba(20,9,7,.35)'}" stroke="rgba(247,213,122,.55)" stroke-width="1.8"/>`).join('');
+  return `<div class="mm in" style="--d:400"><svg width="320" height="210" viewBox="0 0 320 210">
+    <rect x="1" y="1" width="318" height="208" rx="14" fill="rgba(20,9,7,.26)" stroke="rgba(247,213,122,.22)"/>
+    <text x="20" y="28" font-family="Oswald" font-size="15" letter-spacing="4" fill="rgba(247,213,122,.7)">THE ROUTE</text>
+    <text x="300" y="28" text-anchor="end" font-family="Oswald" font-size="15" letter-spacing="3" fill="rgba(240,228,206,.6)">${STOPS[i - 1].day}</text>
+    <path d="${dim}" fill="none" stroke="rgba(247,213,122,.28)" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>
+    <path d="${lit}" fill="none" stroke="rgba(247,213,122,.7)" stroke-width="3" stroke-linecap="round"/>${dots}</svg></div>`;
+}
+function chromeT(i, tag) {
+  const rail = `<div class="rail">${STOPS.map((s, k) => `<span class="${k === i - 1 ? 'on' : ''}">${s.short}</span>`).join('')}</div>`;
+  return `<div class="vig"></div><div class="railbg"></div><svg style="position:absolute;left:0;top:0" width="1920" height="18">${zigBand(1920, 18)}</svg>
+  <div class="bk a"></div><div class="bk c"></div>${rail}${miniMap(i)}
+  <div class="pg">0${i} <small>— 07</small></div><div class="tag gold in" style="--d:900">${tag}</div>`;
+}
+function plaque(i, day, title, body) {
+  return `<div class="cap"><div class="in" style="--d:0"><div class="peb">Stop 0${i} · ${day}</div><div class="pt gold">${title}</div>${orn()}${body}</div></div>
+`;
+}
+const tip = (t, d = 1100) => `<div class="tip in" style="--d:${d}"><svg width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#a8201a" stroke="#f7d57a" stroke-width="2"/><path d="M20 9l3.2 7.3 7.8.7-5.9 5.2 1.8 7.8L20 26l-6.9 4 1.8-7.8L9 17l7.8-.7z" fill="#f7d57a"/></svg><div><b>Travel tip</b>${t}</div></div>`;
+const lead = (t, d) => `<p class="lead in" style="--d:${d}">${t}</p>`;
+const hl = (arr, d) => `<div class="hl in" style="--d:${d}">${arr.map(t => `<div><i></i>${t}</div>`).join('')}</div>`;
+const stat = (n, label, d, extra = '') => `<div class="st in" style="--d:${d}"><div class="stn gold">${n}</div><div class="stl">${label}</div>${extra}</div>`;
+const chips = (arr, d) => `<div class="pchips in" style="--d:${d}">${arr.map((c, k) => `<span class="pc${k ? ' alt' : ''}">${c}</span>`).join('')}</div>`;
+const tiles = (list, d) => `<div class="tiles">${list.map(([n, svg], k) => `<div class="tile pop" style="--d:${d + k * 140}"><svg width="70" height="66" viewBox="0 0 160 150">${svg}</svg><span>${n}</span></div>`).join('')}</div>`;
+
+const SLIDES = [];
+/* 0 · COVER (night sandbox of Liangshan) */
+SLIDES.push(`<div class="vig cv"></div><div class="cvtop"></div><svg style="position:absolute;left:0;top:0" width="1920" height="18">${zigBand(1920, 18)}</svg>
+<div class="bk a"></div><div class="bk c"></div>
+<div class="cvl">
+  <div class="cveb in"><i></i>Integrated English<b>·</b>Tourism Project Proposal</div>
+  <div class="yi in" style="--d:120;font-size:44px;color:var(--g);margin:34px 0 6px;letter-spacing:16px">ꆃꎭ · ꆈꌠ</div>
+  <div class="gold in cvt" style="--d:220">LAND OF</div>
+  <div class="gold in cvt" style="--d:340">FIRE</div>
+  <div class="in" style="--d:440">${orn()}</div>
+  <div class="in cvs" style="--d:520">A Liangshan Yi Cultural Journey</div>
+</div>
+<div class="pass in" style="--d:760">
+  <div class="ps1"><span>Land of Fire</span><span>Express</span></div>
+  <div class="psm">
+    <div class="psr">CHENGDU<em></em>XICHANG</div>
+    <div class="psd"><span><small>Duration</small>3 Days</span><span><small>Stops</small>7</span><span><small>Region</small>Liangshan</span></div>
+  </div>
+  <div class="ps4"><small>Presented by</small><b>GROUP 2</b></div>
+</div>
+<i class="pstamp fade" style="--d:1300">BOARD</i>
+<div class="fade cvhint" style="--d:1600">Press <b>→</b> to board</div>`);
+
+/* 1 · NUOSU */
+SLIDES.push(`${chromeT(1, 'A people who carry fire')}${plaque(1, 'Day 1 · Xichang', 'Meet the Nuosu', `
+  ${lead('Liangshan is home to <b>China’s largest Yi community</b>. The Nuosu keep their own language, script and calendar.', 150)}
+  ${stat('<span data-count="2.2" data-dec="1">0</span>M', 'Yi people in Liangshan', 300)}
+  <div class="dots in" style="--d:500">${[['#140a08', 'Black'], ['#b3261c', 'Red'], ['#e3a72f', 'Yellow']].map(([c, n]) => `<div><i style="background:${c}"></i>${n}</div>`).join('')}</div>
+  ${hl(['Black, red and yellow: earth, fire and sun', 'Fire sits at the heart of every Yi home'], 650)}
+  ${tip('Bullet trains link Chengdu and Xichang in about 3 hours.')}`)}`);
+
+/* 2 · LAKE */
+SLIDES.push(`${chromeT(2, 'Where the journey begins')}${plaque(2, 'Day 1', 'Qionghai Lake', `
+  ${lead('A gentle start in Xichang, the <b>“Moon City”</b>, beside the second-largest freshwater lake in Sichuan.', 150)}
+  ${stat('<span data-count="30">0</span><small> km²</small>', 'of lake &amp; wetland', 300)}
+  ${chips(['Cycle', 'Birdwatch', 'Moon City'], 500)}
+  ${hl(['Cycle the lakeside path at sunset', 'Winter: black-headed gulls from Siberia'], 650)}
+  ${tip('Xichang sits at about 1,500 m. The sun is strong, so bring sunscreen.')}`)}`);
+
+/* 3 · CLIFF */
+SLIDES.push(`${chromeT(3, 'Every step tells a story')}${plaque(3, 'Day 2', 'The Sky Ladder', `
+  ${lead('Villagers of Atulie’er once climbed <b>rattan ladders</b> up the cliff. In 2016 a steel ladder replaced them.', 150)}
+  ${stat('<span data-count="2556" data-sep="1">0</span>', 'steel steps up the cliff', 300)}
+  ${chips(['800 m', 'Since 2016'], 500)}
+  ${hl(['Climb with a local Yi guide', 'See how village life has changed'], 650)}
+  ${tip('Wear non-slip shoes and gloves. No climbing in rain or thick fog.')}`)}`);
+
+/* 4 · CRAFT */
+SLIDES.push(`${chromeT(4, 'Learn it with your own hands')}${plaque(4, 'Day 2', 'Living Heritage', `
+  ${lead('Yi lacquerware is <b>national intangible heritage</b>: red and yellow patterns painted by hand on black.', 150)}
+  <div class="two">${stat('<span data-count="47">0</span>', 'lacquer steps', 300)}${stat('<span data-count="819">0</span>', 'Yi syllables', 450)}</div>
+  ${chips(['Paint', 'Write'], 650)}
+  ${hl(['Paint your own lacquer cup', 'Write your name in Yi script'], 800)}
+  ${tip('Your cup needs days to dry. We post it home to you.')}`)}`);
+
+/* 5 · HOME */
+SLIDES.push(`${chromeT(5, 'Taste · Wear · Dance · Listen')}${plaque(5, 'Day 2 · Night', 'By the Firepit', `
+  ${lead('Every guest stays with a <b>Yi host family</b>. The firepit is the heart of the house.', 150)}
+  ${tiles(Object.entries(icons), 300)}
+  ${hl(['Tuotuo meat and buckwheat bread', 'Silver jewellery, folk songs, mouth harp'], 900)}
+  ${tip('The firepit is sacred: never throw rubbish into it.')}`)}`);
+
+/* 6 · TORCH */
+SLIDES.push(`${chromeT(6, 'Light the fire together')}${plaque(6, 'Day 3', 'Torch Festival', `
+  ${lead('Butuo is called the <b>hometown of the Torch Festival</b>. Legend says the hero Atilabia drove away locusts with pine torches.', 150)}
+  <div class="two">${stat('24<small>TH</small>', '6th lunar month', 300)}${stat('<span data-count="88">0</span>', 'bonfires in 2025', 450)}</div>
+  ${chips(['Legend of Atilabia'], 650)}
+  ${hl(['Light a torch with your host family', 'Join the circle dance around the bonfire'], 800)}
+  ${tip('Rooms sell out at festival time. Book early and keep torches away from hair and clothes.')}`)}`);
+
+/* 7 · COOP */
+SLIDES.push(`${chromeT(7, 'Travel that gives back')}${plaque(7, 'Day 3', 'Good for Villages', `
+  ${lead('Tourism must be good for local people: <b>Yi guides lead every activity</b> and part of every ticket stays here.', 150)}
+  ${tiles(coopIcons, 300)}
+  ${stat('<span data-count="100000" data-sep="1">0</span>', 'visitors · Cliff Village · 2019', 900).replace('class="st in"', 'class="st sm in"')}
+
+  ${tip('Buy crafts straight from the makers, and ask before you photograph people.')}`)}`);
+
+/* 8 · PLAN YOUR TRIP */
+SLIDES.push(`<div class="vig cv"></div><svg style="position:absolute;left:0;top:0" width="1920" height="18">${zigBand(1920, 18)}</svg>
+<div class="bk a"></div><div class="bk c"></div>
+<div class="plan">
+  <div class="peb in">Book the journey</div>
+  <div class="pt gold in" style="--d:120">Plan Your Trip</div>
+  <div class="psub in" style="--d:220">Land of Fire Express · 3 days · 2 nights</div>
+  <div class="prow">
+    <div class="price pop" style="--d:380"><small>Suggested price</small><div class="gold">¥2,680</div><p>per person<br>10% goes to the village fund</p></div>
+    <div class="incl in" style="--d:520"><h4>What’s included</h4>
+      ${['2 nights: lake hotel + Yi homestay', 'Local Yi guide for all 3 days', 'Lacquer painting &amp; Yi script class', 'Torch Night with your host family', 'All meals, Day 1 to Day 3'].map(t => `<div><i>✓</i>${t}</div>`).join('')}
+    </div>
+  </div>
+  <div class="facts">
+    <div class="fact in" style="--d:700"><small>Getting there</small><b>Chengdu → Xichang</b><span>Bullet train, about 3 h · from ¥149</span></div>
+    <div class="fact in" style="--d:800"><small>Best time</small><b>Late July – August</b><span>Torch Festival season</span></div>
+    <div class="fact in" style="--d:900"><small>Group size</small><b>Max 12 travellers</b><span>Small groups, more respect</span></div>
+    <div class="fact in" style="--d:1000"><small>Booking</small><b>30 days ahead</b><span>Festival dates fill up first</span></div>
+  </div>
+  <div class="pnote fade" style="--d:1300">Train tickets are not included. Fares are second class, Chengdu South → Xichang West.</div>
+</div>`);
+
+/* 9 · CLOSING (over the lit sandbox) */
+SLIDES.push(`<div class="vig fin"></div><svg style="position:absolute;left:0;top:0" width="1920" height="18">${zigBand(1920, 18)}</svg>
+<div class="bk a"></div><div class="bk c"></div>
+<div style="position:absolute;left:0;right:0;top:90px;text-align:center">
+  <div class="yi in" style="font-size:50px;color:var(--g);letter-spacing:14px">ꆃꎭ · ꆈꌠ</div>
+  <div class="in" style="--d:150;font:500 28px 'Oswald',sans-serif;letter-spacing:12px;color:var(--soft);margin-top:12px">THREE DAYS · SEVEN STOPS · ONE FIRE</div>
+  <div class="gold in" style="--d:300;font:900 124px/1.04 'Cinzel',serif;margin-top:18px">Come and Light the Fire</div>
+  <div class="in" style="--d:550;font:600 40px 'Oswald',sans-serif;letter-spacing:8px;margin-top:22px">THANK YOU · QUESTIONS?</div>
+</div>
+<div class="fade" style="--d:1100;position:absolute;right:120px;bottom:190px;transform:rotate(-10deg);border:5px solid var(--r2);color:var(--r2);font:700 42px 'Oswald',sans-serif;letter-spacing:6px;padding:4px 22px;border-radius:10px;background:rgba(18,8,7,.7)">ARRIVED</div>
+<div class="fade" style="--d:1500;position:absolute;left:0;right:0;bottom:0;padding:26px 0 30px;background:linear-gradient(0deg,rgba(8,3,3,.82),rgba(8,3,3,.55) 60%,rgba(8,3,3,0));text-align:center;font-size:24px;color:rgba(247,213,122,.82);letter-spacing:1px">Sources: China Daily · CGTN · Xinhua · People’s Daily · Wikipedia (2016–2026) · 3D scenes built from public descriptions</div>`);
+
+/* ---------- build slides ---------- */
+const STOP3D = { 0: 'map', 1: 'village', 2: 'lake', 3: 'cliff', 4: 'workshop', 5: 'home', 6: 'torch', 7: 'coop', 8: 'map', 9: 'map' };
+const frame = $('frame');
+SLIDES.forEach((h, i) => { const s = document.createElement('div'); s.className = 'slide' + (STOP3D[i] ? ' tr' : '') + ([1, 3, 4, 7].includes(i) ? ' day' : ''); s.innerHTML = h; s.setAttribute('aria-label', `Slide ${i + 1}`); frame.appendChild(s); });
+const slideEls = [...frame.children];
+function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); frame.style.transform = `translate(-50%,-50%) scale(${k})`; }
+addEventListener('resize', fit); fit();
+function countUp(root) {
+  root.querySelectorAll('[data-count]').forEach(el => {
+    const end = +el.dataset.count, dec = +(el.dataset.dec || 0), t0 = performance.now(), dur = 1600;
+    const fmt = v => el.dataset.sep ? Math.round(v).toLocaleString('en-US') : v.toFixed(dec);
+    const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - (1 - p) ** 3; el.innerHTML = fmt(end * e).replace(/,/g, '<span class="cm">,</span>'); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------- map HUD ---------- */
+const labels = $('labels'), prog = $('prog');
+const labEls = STOPS.map((s, i) => {
+  const b = document.createElement('button'); b.className = 'sl pe'; b.type = 'button';
+  b.innerHTML = `<b>${i + 1}</b><span><em>${s.name}</em><small>${s.day}</small></span>`;
+  b.setAttribute('aria-label', `Stop ${i + 1}: ${s.name}`);
+  b.addEventListener('click', () => goStop(i + 1)); labels.appendChild(b);
+  prog.insertAdjacentHTML('beforeend', (i ? '<s></s>' : '') + '<i></i>');
+  return b;
+});
+const dots = [...prog.querySelectorAll('i')];
+function markHUD() {
+  labEls.forEach((b, k) => { b.classList.toggle('on', k + 1 === cur); b.classList.toggle('done', k + 1 < cur); });
+  dots.forEach((d, k) => { d.classList.toggle('on', k + 1 === cur); d.classList.toggle('done', k + 1 < cur); });
+  $('cap').textContent = cur ? `STOP ${cur} · ${STOPS[cur - 1].name.toUpperCase()}` : 'START · XICHANG';
+  $('goBtn').textContent = cur >= 7 ? 'Finish →' : 'Next stop →';
+}
+
+/* ---------- state ---------- */
+let view = 'slide', idx = 0, cur = 0, busy = false, ready = false, miniTimer = 0;
+const deck = $('deck'), hud = $('hud');
+let LOF, map;
+async function openSlide(i) {
+  view = 'slide'; idx = i; if (i >= 1 && i <= 7) cur = i;
+  const key = STOP3D[i];
+  if (key && ready) { LOF.setRunning(true); await LOF.show(key); if (i === 9) map.finale(); if (i === 0) map.cover(true); if (i === 8) map.cover(true, .3, .25, 345); deck.classList.add('tr'); }
+  else deck.classList.remove('tr');
+  slideEls.forEach((s, k) => { s.classList.toggle('cur', k === i); s.classList.remove('play'); });
+  void frame.offsetWidth; slideEls[i].classList.add('play'); countUp(slideEls[i]);
+  deck.classList.add('open'); hud.classList.add('off'); setNotes(); markHUD();
+  clearTimeout(miniTimer); slideEls[i].classList.remove('mini');
+  $('nextBtn').textContent = i === 9 ? 'The end' : 'Next →';
+}
+async function showMap(overview) {
+  view = 'map'; if (!ready) return;
+  LOF.setRunning(true);
+  deck.classList.remove('open');
+  if (LOF.activeKey !== 'map') await LOF.show('map');
+  map.cover(false);
+  if (cur >= 1) map.setStop(cur - 1);
+  if (overview) map.overview();
+  hud.classList.remove('off'); setNotes(); markHUD();
+}
+function travelTo(i, then) {
+  busy = true; map.travel(i - 1, () => { busy = false; then && then(); });
+}
+async function goStop(i) {
+  if (busy || !ready) return;
+  if (view !== 'map') await showMap();
+  travelTo(i, () => openSlide(i));
+}
+async function next() {
+  if (busy) return;
+  if (view === 'slide') {
+    if (idx === 0) { cur = 0; return showMap(true); }
+    if (idx === 9) return;
+    if (idx >= 7) return openSlide(idx + 1);
+    busy = true; await showMap(); busy = false;
+    return travelTo(idx + 1, () => openSlide(cur + 1 > 7 ? 8 : cur + 1));
+  }
+  const t = Math.max(1, cur + 1);
+  if (cur >= 7) return openSlide(8);
+  if (cur === 0) return travelTo(1, () => openSlide(1));
+  travelTo(t, () => openSlide(t));
+}
+function prev() {
+  if (busy) return;
+  if (view === 'slide') { if (idx > 0) openSlide(idx - 1); return; }
+  if (cur <= 1) return openSlide(0);
+  travelTo(cur - 1, () => openSlide(cur - 1));
+}
+$('goBtn').addEventListener('click', next); $('nextBtn').addEventListener('click', next); $('prevBtn').addEventListener('click', prev);
+$('closeBtn').addEventListener('click', () => showMap()); $('toCover').addEventListener('click', () => openSlide(0));
+$('overBtn').addEventListener('click', () => map && map.overview());
+$('hdBtn').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? 'HD' : 'Smooth'; LOF && LOF.setHD(on); });
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === 'Escape' && view === 'slide') showMap();
+  else if (e.key === 'n' || e.key === 'N') toggleNotes();
+});
+function setNotes() { $('nTitle').textContent = view === 'map' ? 'SPEAKER NOTES · THE ROUTE' : `SPEAKER NOTES · SLIDE ${idx + 1}`; $('nText').textContent = view === 'map' ? MAP_NOTE : NOTES[idx]; }
+function toggleNotes() { $('notes').classList.toggle('open'); }
+$('notesBtn').addEventListener('click', toggleNotes);
+$('fsBtn').addEventListener('click', () => { const el = document.documentElement; (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => { $('fsBtn').textContent = 'Use browser full screen'; }); });
+slideEls[0].addEventListener('click', () => next());
+
+/* ---------- 3D hookup ---------- */
+function fitTitles() {
+  const c = document.createElement('canvas').getContext('2d');
+  document.querySelectorAll('.pt').forEach(el => { c.font = "900 80px Cinzel, serif"; const w = c.measureText(el.textContent).width; el.style.fontSize = (w > 690 ? Math.floor(80 * 690 / w) : 80) + 'px'; });
+}
+fitTitles(); if (document.fonts) document.fonts.ready.then(fitTitles);
+function onReady() {
+  LOF = window.LOF; map = LOF.get('map'); ready = true;
+  if (view === 'slide') openSlide(idx); else LOF.show('map', true);
+  let sizes = null; addEventListener('resize', () => sizes = null);
+  LOF.onFrame = () => {
+    if (!sizes) sizes = labEls.map(b => [b.offsetWidth, b.offsetHeight]);
+    const R = STOPS.map((s, i) => { const p = LOF.project(map.labelPos(i)); return { i, x: p.x, y0: p.y, y: p.y, vis: p.vis, w: sizes[i][0], h: sizes[i][1] }; });
+    for (let it = 0; it < 4; it++) { R.sort((a, b) => a.y - b.y); for (let a = 0; a < R.length; a++) for (let b = a + 1; b < R.length; b++) { const A = R[a], B = R[b]; if (Math.abs(A.x - B.x) < (A.w + B.w) / 2 + 10 && B.y - A.y < A.h + 8) A.y = B.y - A.h - 8; } }
+    R.forEach(r => { const el = labEls[r.i]; el.classList.toggle('hide', !r.vis); el.style.setProperty('--lead', Math.max(0, r.y0 - r.y) + 'px'); el.style.transform = `translate(${r.x}px,${r.y}px) translate(-50%,-100%)`; });
+  };
+  setTimeout(() => { $('loading').classList.add('done'); if (view === 'slide' && !STOP3D[idx]) LOF.setRunning(false); }, 400);
+  setTimeout(() => LOF.prebuild(), 1500);
+}
+if (window.LOF) onReady(); else document.addEventListener('lof-ready', onReady, { once: true });
+setTimeout(() => { if (!ready) $('loadMsg').textContent = 'STILL LOADING… CHECK THE INTERNET CONNECTION'; }, 12000);
+openSlide(0);
+}
+</script>
+<script type="module" src="scenes.js"></script>
+</body>
+</html>
